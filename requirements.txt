@@ -1,4 +1,5 @@
-telethon
 fastapi
 uvicorn
 aiohttp
+beautifulsoup4
+
