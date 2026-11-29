@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Мониторинг воздушной обстановки и тревог</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #e5e9ec; }
+        #capture-area { position: relative; width: 100vw; height: 100vh; }
+        #map { width: 100%; height: 100%; z-index: 1; background: #e5e9ec; }
+
+        .watermark-overlay {
+            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            pointer-events: none; z-index: 500; display: flex; flex-wrap: wrap;
+            justify-content: space-around; align-content: space-around;
+            transform: rotate(-16deg); opacity: 0.22;
+        }
+        .watermark-text { font-size: 30px; font-weight: 800; color: #5a626a; margin: 55px 75px; user-select: none; }
+
+        .legend-box {
+            position: absolute; bottom: 20px; left: 16px;
+            background: rgba(244, 245, 247, 0.94); border: 1px solid #d0d5dd;
+            border-radius: 10px; padding: 12px 16px; z-index: 600;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12); min-width: 210px;
+        }
+        .legend-title { font-size: 10px; font-weight: 700; color: #667085; text-transform: uppercase; margin-bottom: 10px; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #1d2939; }
+        .legend-item:last-child { margin-bottom: 0; }
+        .legend-icon { width: 26px; height: 26px; margin-right: 10px; display: flex; align-items: center; justify-content: center; }
+        .alert-swatch { width: 18px; height: 18px; background: rgba(239, 68, 68, 0.35); border: 1.5px solid #dc2626; border-radius: 4px; }
+
+        .camera-btn {
+            position: absolute; top: 16px; right: 16px; z-index: 700;
+            width: 48px; height: 48px; border-radius: 50%; background: #1d2939;
+            color: #ffffff; border: none; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+        .camera-btn:active { transform: scale(0.95); }
+
+        #toast {
+            position: absolute; top: 22px; right: 74px; z-index: 700;
+            background: #12b76a; color: white; padding: 8px 14px; border-radius: 8px;
+            font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .leaflet-control-attribution { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="capture-area">
+    <div id="map"></div>
+    <div class="watermark-overlay" id="watermark-grid"></div>
+    <div class="legend-box">
+        <div class="legend-title">ЛЕГЕНДА — ОБЪЕКТЫ И ТРЕВОГИ</div>
+        <div class="legend-item"><div class="legend-icon"><div class="alert-swatch"></div></div><span>Воздушная тревога</span></div>
+        <div class="legend-item"><div class="legend-icon" id="leg-geran2"></div><span>Герань-2 <span id="cnt-geran2">× 0</span></span></div>
+        <div class="legend-item"><div class="legend-icon" id="leg-su34"></div><span>Су-34 <span id="cnt-su34">× 0</span></span></div>
+        <div class="legend-item"><div class="legend-icon" id="leg-geran4"></div><span>Герань-4 <span id="cnt-geran4"></span></span></div>
+        <div class="legend-item"><div class="legend-icon" id="leg-geran3"></div><span>Герань-3 <span id="cnt-geran3"></span></span></div>
+    </div>
+</div>
+
+<button class="camera-btn" id="snap-btn" title="Скопировать скриншот в буфер обмена">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+    </svg>
+</button>
+<div id="toast">Скриншот скопирован в буфер!</div>
+
+<script>
+    if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+    }
+
+    const wmGrid = document.getElementById('watermark-grid');
+    for (let i = 0; i < 45; i++) {
+        const span = document.createElement('div');
+        span.className = 'watermark-text';
+        span.textContent = 'dronepoint_arex_pro';
+        wmGrid.appendChild(span);
+    }
+
+    const SVGS = {
+        geran2: `<svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#d93848" stroke="#4a0e14" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        geran4: `<svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#c81e32" stroke="#1a1a1a" stroke-width="2.5" stroke-linejoin="round"/></svg>`,
+        geran3: `<svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#9e8ce6" stroke="#2d2459" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        su34: `<svg viewBox="0 0 40 40" width="32" height="32"><path d="M20 2 L23 12 L37 22 L37 25 L23 22 L23 31 L29 35 L29 37 L20 35 L11 37 L11 35 L17 31 L17 22 L3 25 L3 22 L17 12 Z" fill="#d93848" stroke="#4a0e14" stroke-width="1.5"/></svg>`
+    };
+
+    document.getElementById('leg-geran2').innerHTML = SVGS.geran2;
+    document.getElementById('leg-su34').innerHTML = SVGS.su34;
+    document.getElementById('leg-geran4').innerHTML = SVGS.geran4;
+    document.getElementById('leg-geran3').innerHTML = SVGS.geran3;
+
+    const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([48.5, 34.5], 6);
+
+    // Используем бесплатные тайлы Esri Light Gray Canvas без API-ключей и водяных знаков
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 16,
+        crossOrigin: true
+    }).addTo(map);
+
+    // Слой подписей городов и границ поверх светлой карты
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 16,
+        crossOrigin: true
+    }).addTo(map);
+
+    let markersLayer = L.layerGroup().addTo(map);
+    let alertsLayer = L.layerGroup().addTo(map);
+    let ukraineGeoJson = null;
+
+    fetch('https://raw.githubusercontent.com/EugeneBorshch/ukraine_geojson/master/UA_FULL_Ukraine.geojson')
+        .then(r => r.json())
+        .then(data => {
+            ukraineGeoJson = data;
+            updateAlerts();
+        })
+        .catch(e => console.error('GeoJSON error:', e));
+
+    async function updateAlerts() {
+        if (!ukraineGeoJson) return;
+        try {
+            const res = await fetch('/api/alerts');
+            const activeRegions = await res.json();
+            alertsLayer.clearLayers();
+
+            L.geoJSON(ukraineGeoJson, {
+                style: function(feature) {
+                    const name = (feature.properties.NAME_1 || feature.properties.name || "").toLowerCase();
+                    const isAlert = activeRegions.some(r => name.includes(r) || r.includes(name));
+                    return {
+                        fillColor: isAlert ? '#ef4444' : 'transparent',
+                        fillOpacity: isAlert ? 0.28 : 0,
+                        color: isAlert ? '#dc2626' : '#94a3b8',
+                        weight: isAlert ? 1.5 : 0.6
+                    };
+                }
+            }).addTo(alertsLayer);
+        } catch (err) { console.error(err); }
+    }
+
+    async function fetchTargets() {
+        try {
+            const res = await fetch('/api/targets');
+            const targets = await res.json();
+            markersLayer.clearLayers();
+            let counts = { geran2: 0, su34: 0, geran4: 0, geran3: 0 };
+
+            targets.forEach(t => {
+                if (counts[t.type] !== undefined) counts[t.type] += (t.count || 1);
+                const iconHtml = `<div style="transform: rotate(${t.angle}deg); width:32px; height:32px; display:flex; align-items:center; justify-content:center;">${SVGS[t.type] || SVGS.geran2}</div>`;
+                const customIcon = L.divIcon({ html: iconHtml, className: '', iconSize: [32, 32], iconAnchor: [16, 16] });
+                L.marker([t.lat, t.lon], { icon: customIcon }).addTo(markersLayer);
+            });
+
+            document.getElementById('cnt-geran2').textContent = `× ${counts.geran2}`;
+            document.getElementById('cnt-su34').textContent = `× ${counts.su34}`;
+            document.getElementById('cnt-geran4').textContent = counts.geran4 > 0 ? `× ${counts.geran4}` : '';
+            document.getElementById('cnt-geran3').textContent = counts.geran3 > 0 ? `× ${counts.geran3}` : '';
+        } catch (err) { console.error(err); }
+    }
+
+    setInterval(fetchTargets, 5000);
+    setInterval(updateAlerts, 15000);
+    fetchTargets();
+
+    document.getElementById('snap-btn').addEventListener('click', async () => {
+        try {
+            const canvas = await html2canvas(document.getElementById('capture-area'), { useCORS: true, allowTaint: false });
+            canvas.toBlob(async (blob) => {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                const toast = document.getElementById('toast');
+                toast.style.opacity = '1';
+                setTimeout(() => { toast.style.opacity = '0'; }, 2500);
+            }, 'image/png');
+        } catch (err) {
+            alert('Копирование в буфер работает только по HTTPS или localhost.');
+        }
+    });
+</script>
+</body>
+</html>
