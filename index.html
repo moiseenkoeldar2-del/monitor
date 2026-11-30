@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -9,7 +10,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body, html { width: 100%; height: 100%; overflow: hidden; background: #e8ecef; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #e5e9ec; }
         #capture-area { position: relative; width: 100vw; height: 100vh; }
         #map { width: 100%; height: 100%; z-index: 1; }
 
@@ -19,21 +20,23 @@
             justify-content: space-around; align-content: space-around;
             transform: rotate(-16deg); opacity: 0.22;
         }
-        .watermark-text { font-size: 32px; font-weight: 800; color: #5a626a; margin: 60px 85px; user-select: none; }
+        .watermark-text { font-size: 30px; font-weight: 800; color: #5a626a; margin: 55px 75px; user-select: none; }
 
-        /* Горизонтальная легенда в одну строку как на фото */
-        .legend-box {
-            position: absolute; bottom: 18px; left: 16px;
-            background: rgba(246, 247, 249, 0.95); border: 1px solid #d0d5dd;
-            border-radius: 10px; padding: 10px 14px; z-index: 600;
+        /* Горизонтальная легенда как на фото */
+        .legend-bar {
+            position: absolute; bottom: 16px; left: 16px;
+            background: rgba(244, 245, 247, 0.95); border: 1px solid #d0d5dd;
+            border-radius: 10px; padding: 8px 14px; z-index: 600;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.14);
+            display: flex; flex-direction: column; gap: 6px;
             max-width: calc(100vw - 32px);
         }
-        .legend-title { font-size: 10px; font-weight: 700; color: #667085; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.4px; }
+        .legend-title { font-size: 9px; font-weight: 700; color: #667085; text-transform: uppercase; letter-spacing: 0.4px; }
         .legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-        .legend-item { display: flex; align-items: center; font-size: 13px; font-weight: 600; color: #1d2939; white-space: nowrap; }
+        .legend-item { display: flex; align-items: center; font-size: 13px; font-weight: 700; color: #1d2939; white-space: nowrap; }
         .legend-icon { width: 24px; height: 24px; margin-right: 6px; display: flex; align-items: center; justify-content: center; }
 
+        /* Кнопка фотоаппарата */
         .camera-btn {
             position: absolute; top: 16px; right: 16px; z-index: 700;
             width: 48px; height: 48px; border-radius: 50%; background: #1d2939;
@@ -55,11 +58,12 @@
 <div id="capture-area">
     <div id="map"></div>
     <div class="watermark-overlay" id="watermark-grid"></div>
-    <div class="legend-box">
+
+    <div class="legend-bar">
         <div class="legend-title">ЛЕГЕНДА — ОБЪЕКТЫ НА КАРТЕ</div>
         <div class="legend-row">
-            <div class="legend-item"><div class="legend-icon" id="leg-geran2"></div><span>Герань-2 <span id="cnt-geran2"></span></span></div>
-            <div class="legend-item"><div class="legend-icon" id="leg-su34"></div><span>Су-34 <span id="cnt-su34"></span></span></div>
+            <div class="legend-item"><div class="legend-icon" id="leg-geran2"></div><span>Герань-2 <span id="cnt-geran2">×0</span></span></div>
+            <div class="legend-item"><div class="legend-icon" id="leg-su34"></div><span>Су-34 <span id="cnt-su34">×0</span></span></div>
             <div class="legend-item"><div class="legend-icon" id="leg-geran4"></div><span>Герань-4 <span id="cnt-geran4"></span></span></div>
             <div class="legend-item"><div class="legend-icon" id="leg-geran3"></div><span>Герань-3 <span id="cnt-geran3"></span></span></div>
             <div class="legend-item"><div class="legend-icon" id="leg-kab"></div><span>КАБ <span id="cnt-kab"></span></span></div>
@@ -88,19 +92,19 @@
 
     const SVGS = {
         geran2: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#d93848" stroke="#1a1a1a" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
-        geran4: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#1e242b" stroke="#000000" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
+        geran4: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#18181b" stroke="#000000" stroke-width="2" stroke-linejoin="round"/></svg>`,
         geran3: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 3 L36 33 L20 27 L4 33 Z" fill="#9e8ce6" stroke="#1a1a1a" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
         su34: `<svg viewBox="0 0 40 40" width="30" height="30"><path d="M20 2 L23 12 L37 22 L37 25 L23 22 L23 31 L29 35 L29 37 L20 35 L11 37 L11 35 L17 31 L17 22 L3 25 L3 22 L17 12 Z" fill="#d93848" stroke="#1a1a1a" stroke-width="1.8"/></svg>`,
-        kab: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 3 C23 3 24 8 24 12 L24 30 L27 35 L24 35 L24 37 L16 37 L16 35 L13 35 L16 30 L16 12 C16 8 17 3 20 3 Z" fill="#d93848" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/></svg>`,
-        iskander: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 2 L24 11 L24 31 L28 36 L24 36 L24 38 L16 38 L16 36 L12 36 L16 31 L16 11 Z" fill="#16a34a" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        kab: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 3 C24 8 25 14 25 26 L29 32 L29 35 L20 33 L11 35 L11 32 L15 26 C15 14 16 8 20 3 Z" fill="#dc2626" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        iskander: `<svg viewBox="0 0 40 40" width="28" height="28"><path d="M20 2 L24 11 L24 29 L29 35 L29 37 L20 34 L11 37 L11 35 L16 29 L16 11 Z" fill="#16a34a" stroke="#1a1a1a" stroke-width="2" stroke-linejoin="round"/></svg>`,
         fpv: `<svg viewBox="0 0 40 40" width="28" height="28">
             <line x1="9" y1="9" x2="31" y2="31" stroke="#1a1a1a" stroke-width="3"/>
             <line x1="31" y1="9" x2="9" y2="31" stroke="#1a1a1a" stroke-width="3"/>
-            <circle cx="9" cy="9" r="5.5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
-            <circle cx="31" cy="9" r="5.5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
-            <circle cx="9" cy="31" r="5.5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
-            <circle cx="31" cy="31" r="5.5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
-            <rect x="15" y="13" width="10" height="14" rx="3" fill="#d93848" stroke="#1a1a1a" stroke-width="2"/>
+            <circle cx="9" cy="9" r="5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
+            <circle cx="31" cy="9" r="5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
+            <circle cx="9" cy="31" r="5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
+            <circle cx="31" cy="31" r="5" fill="none" stroke="#1a1a1a" stroke-width="2"/>
+            <rect x="15" y="13" width="10" height="14" rx="3" fill="#dc2626" stroke="#1a1a1a" stroke-width="1.8"/>
         </svg>`
     };
 
@@ -112,9 +116,7 @@
     document.getElementById('leg-iskander').innerHTML = SVGS.iskander;
     document.getElementById('leg-fpv').innerHTML = SVGS.fpv;
 
-    const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([48.45, 35.0], 7);
-
-    // Официальная цветная карта ArcGIS World Street Map (работает без API-ключей, без блокировки 403 и с CORS для скриншотов)
+    const map = L.map('map', { zoomControl: false, preferCanvas: true }).setView([48.45, 35.05], 7);
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 18,
         crossOrigin: true
@@ -135,35 +137,35 @@
     async function updateAlerts() {
         if (!ukraineGeoJson) return;
         try {
-            const res = await fetch('/api/alerts');
+            const res = await fetch('/api/alerts?t=' + Date.now());
             const activeRegions = await res.json();
             alertsLayer.clearLayers();
 
             L.geoJSON(ukraineGeoJson, {
                 style: function(feature) {
                     const name = (feature.properties.NAME_1 || feature.properties.name || "").toLowerCase();
-                    const isAlert = activeRegions.some(r => name.includes(r) || r.includes(name));
+                    const isAlert = activeRegions.some(r => name.includes(r));
                     return {
                         fillColor: isAlert ? '#ef4444' : 'transparent',
-                        fillOpacity: isAlert ? 0.08 : 0,
-                        color: isAlert ? '#dc2626' : '#94a3b8',
-                        weight: isAlert ? 2 : 0.8
+                        fillOpacity: isAlert ? 0.14 : 0,
+                        color: isAlert ? '#dc2626' : '#64748b',
+                        weight: isAlert ? 2.0 : 0.7
                     };
                 }
             }).addTo(alertsLayer);
         } catch (err) { console.error(err); }
     }
 
-    function getTailPoint(lat, lon, angleDeg, distanceDeg) {
-        const rad = ((angleDeg + 180) % 360) * Math.PI / 180;
-        const dLat = distanceDeg * Math.cos(rad);
-        const dLon = (distanceDeg * Math.sin(rad)) / Math.cos(lat * Math.PI / 180);
+    function getTailPoint(lat, lon, angleDeg, distDeg) {
+        const backRad = ((angleDeg + 180) % 360) * Math.PI / 180;
+        const dLat = distDeg * Math.cos(backRad);
+        const dLon = (distDeg * Math.sin(backRad)) / Math.cos(lat * Math.PI / 180);
         return [lat + dLat, lon + dLon];
     }
 
     async function fetchTargets() {
         try {
-            const res = await fetch('/api/targets');
+            const res = await fetch('/api/targets?t=' + Date.now());
             const targets = await res.json();
             markersLayer.clearLayers();
             let counts = { geran2: 0, su34: 0, geran4: 0, geran3: 0, kab: 0, iskander: 0, fpv: 0 };
@@ -171,14 +173,13 @@
             targets.forEach(t => {
                 if (counts[t.type] !== undefined) counts[t.type] += (t.count || 1);
 
-                // Пунктирная линия траектории для КАБ и Искандер-М
+                // Пунктирная траектория для КАБ и Искандер-М
                 if (t.type === 'kab' || t.type === 'iskander') {
-                    const tail = getTailPoint(t.lat, t.lon, t.angle, 0.38);
-                    const lineColor = t.type === 'iskander' ? '#16a34a' : '#1e293b';
+                    const tail = getTailPoint(t.lat, t.lon, t.angle, 0.35);
                     L.polyline([tail, [t.lat, t.lon]], {
-                        color: lineColor,
-                        weight: 2,
-                        dashArray: '4, 6',
+                        color: t.type === 'iskander' ? '#16a34a' : '#dc2626',
+                        weight: 2.5,
+                        dashArray: '6, 6',
                         opacity: 0.85
                     }).addTo(markersLayer);
                 }
@@ -188,8 +189,8 @@
                 L.marker([t.lat, t.lon], { icon: customIcon }).addTo(markersLayer);
             });
 
-            document.getElementById('cnt-geran2').textContent = counts.geran2 > 0 ? `×${counts.geran2}` : '';
-            document.getElementById('cnt-su34').textContent = counts.su34 > 0 ? `×${counts.su34}` : '';
+            document.getElementById('cnt-geran2').textContent = `×${counts.geran2}`;
+            document.getElementById('cnt-su34').textContent = `×${counts.su34}`;
             document.getElementById('cnt-geran4').textContent = counts.geran4 > 0 ? `×${counts.geran4}` : '';
             document.getElementById('cnt-geran3').textContent = counts.geran3 > 0 ? `×${counts.geran3}` : '';
             document.getElementById('cnt-kab').textContent = counts.kab > 0 ? `×${counts.kab}` : '';
@@ -198,7 +199,7 @@
         } catch (err) { console.error(err); }
     }
 
-    setInterval(fetchTargets, 5000);
+    setInterval(fetchTargets, 8000);
     setInterval(updateAlerts, 15000);
     fetchTargets();
 
